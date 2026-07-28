@@ -1,0 +1,189 @@
+# Deployment file v1 version
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: olivesampleissuermeta
+  namespace: olive-ns
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: olivesampleissuermeta
+  template:
+    metadata:
+      labels:
+        app: olivesampleissuermeta
+    spec:
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: olivesampleimage
+        image: ${IMAGENAME}:${TAG}
+        imagePullPolicy: IfNotPresent
+        resources:
+          limits:
+            cpu: "2"
+            memory: "512Mi"
+          requests:
+            cpu: "1"
+            memory: "256Mi"
+        ports:
+        - containerPort: 8083
+        command: ["java"]
+        args: ["-jar", "upi-ubi-cbs-meta.RELEASE.jar"]
+        volumeMounts:
+        - name: upi-data
+          mountPath: /app/oliveissuermeta/application.properties
+          subPath: application.properties
+        - name: upi-data
+          mountPath: /app/oliveissuermeta/logback.xml
+          subPath: logback.xml
+        - name: upi-data
+          mountPath: /app/oliveissuermeta/cfg
+          subPath: cfg
+        - name: upi-data
+          mountPath: /app/oliveissuermeta/deploy
+          subPath: deploy
+        - name: log
+          mountPath: /app/oliveissuermeta/log
+        - name: tomcat
+          mountPath: /app/oliveissuermeta/tomcat/logs
+        securityContext:
+#          runAsNonRoot: false
+#          runAs: 0
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
+          seccompProfile:
+            type: RuntimeDefault
+        livenessProbe:
+          httpGet:
+            path: /custom-metrics/home
+            port: 8083
+          initialDelaySeconds: 20
+          periodSeconds: 5
+          timeoutSeconds: 2
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /custom-metrics/home
+            port: 8083
+          initialDelaySeconds: 20
+          periodSeconds: 5
+          timeoutSeconds: 2
+          failureThreshold: 3
+      volumes:
+      - name: upi-data
+        persistentVolumeClaim:
+          claimName: olivesamplepvc
+      - name: tomcat
+        emptyDir: {}
+      - name: log
+        emptyDir: {}
+---
+# service for v1 version
+apiVersion: v1
+kind: Service
+metadata:
+  name: olivesamplesvc
+  namespace: olive-ns
+spec:
+  type: ClusterIP
+  selector:
+    app: olivesampleissuermeta
+  ports:
+  - port: 8083
+    targetPort: 8083
+
+---
+# Deployment file v2 version
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: olivesampleissuermeta2
+  namespace: olive-ns
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: olivesampleissuermeta2
+  template:
+    metadata:
+      labels:
+        app: olivesampleissuermeta2
+    spec:
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: olivesampleimage2
+        image: docker.io/library/issuerfin:1.3
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8082
+        command: ["java"]
+        args: ["-jar", "UPI-UBI-CBS-FIN-PROD-RELEASE.jar"]
+        volumeMounts:
+        - name: upi-data
+          mountPath: /app/oliveissuerfin/application.properties
+          subPath: application.properties
+        - name: upi-data
+          mountPath: /app/oliveissuerfin/logback.xml
+          subPath: logback.xml
+        - name: upi-data
+          mountPath: /app/oliveissuerfin/cfg
+          subPath: cfg
+        - name: upi-data
+          mountPath: /app/oliveissuerfin/deploy
+          subPath: deploy
+        - name: log
+          mountPath: /app/oliveissuerfin/log
+        - name: tomcat
+          mountPath: /app/oliveissuerfin/tomcat/logs
+        securityContext:
+#          runAsNonRoot: false
+#          runAs: 0
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
+          seccompProfile:
+            type: RuntimeDefault
+        livenessProbe:
+          httpGet:
+            path: /custom-metrics/home
+            port: 8082
+          initialDelaySeconds: 20
+          periodSeconds: 5
+          timeoutSeconds: 2
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /custom-metrics/home
+            port: 8082
+          initialDelaySeconds: 20
+          periodSeconds: 5
+          timeoutSeconds: 2
+          failureThreshold: 3
+      volumes:
+      - name: upi-data
+        persistentVolumeClaim:
+          claimName: olivesamplepvc
+      - name: tomcat
+        emptyDir: {}
+      - name: log
+        emptyDir: {}
+---
+# service for v2 version
+apiVersion: v1
+kind: Service
+metadata:
+  name: olivesamplesvc2
+  namespace: olive-ns
+spec:
+  type: ClusterIP
+  selector:
+    app: olivesampleissuermeta2
+  ports:
+  - port: 8082
+    targetPort: 8082

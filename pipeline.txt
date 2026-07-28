@@ -1,0 +1,66 @@
+stages: 
+  # - copy
+  # - image_tag 
+  - build
+  - push 
+  - remove
+  - deploy
+
+variables:
+  IMAGENAME: "192.168.14.132:5000/olivesuremeta"
+  TAG: "3.0"
+  IMAGE_PATH: "/home/olive/ISSMETAIBM/meta.tar" 
+
+
+# image_tag:
+#   stage: image_tag
+#   script:
+#     - |
+#       RAW_TAG=$(git log -1 --pretty=%s) 
+#       SAFE_TAG=$(echo "$RAW_TAG" | tr '[:upper:]' '[:lower:]' | tr -d ' ') 
+#       echo "${SAFE_TAG}" > tag.txt
+#       echo "Using tag: $SAFE_TAG"
+#   artifacts:
+#     paths:
+#       - tag.txt
+
+docker build:
+  stage: build
+  script:
+    - cp $IMAGE_PATH .
+    - ls
+    # - TAG=$(cat tag.txt)
+    - LOADED_NAME=$(sudo docker load -i meta.tar | awk '/Loaded image:/ { print $3 }')
+    - sudo docker tag $LOADED_NAME $IMAGENAME:$TAG
+    - echo "${LOADED_NAME}" > imagename.txt
+  artifacts: 
+    paths:
+      - imagename.txt
+
+docker_push:
+  stage: push
+  script:
+    # - TAG=$(cat tag.txt)
+    - sudo docker push $IMAGENAME:$TAG
+
+remove_images_ocal:
+  stage: remove
+  script:
+    # - TAG=$(cat tag.txt)
+    - sudo docker rmi $IMAGENAME:$TAG -f
+    - imagename=$(cat imagename.txt)
+    - sudo docker rmi $imagename
+
+deploy_to_minikube:
+  stage: deploy
+  before_script:
+    - echo "$KUBE_CONFIG" | base64 -d > kubeconfig
+    - chmod 600 kubeconfig
+    - export KUBECONFIG=$(pwd)/kubeconfig
+  script:
+    # - TAG=$(cat tag.txt)
+    # - kubectl config use-context minikube
+    - kubectl get po
+    - envsubst < Deployment.yml > deployment.yml
+    - kubectl apply -f deployment.yml
+    - kubectl apply -f ingress-resource.yml
